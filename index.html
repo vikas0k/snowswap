@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>SnowSwap — Secret Santa, sorted in a minute</title>
+<style>
+  :root{--bg:#0b1026;--card:#151b3d;--ink:#f4f6ff;--muted:#aab3d6;--accent:#ffcf5c;--accent2:#7ee0c3;--danger:#ff8a8a}
+  *{box-sizing:border-box} body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(1000px 500px at 80% -10%,#2a3570,transparent),var(--bg);color:var(--ink)}
+  .wrap{max-width:980px;margin:0 auto;padding:32px 20px 64px}
+  h1{font-size:44px;line-height:1.05;margin:8px 0} .sub{color:var(--muted);font-size:18px;max-width:680px}
+  .badge{display:inline-block;background:#1e2757;border:1px solid #33408a;padding:6px 12px;border-radius:999px;color:var(--accent2);font-weight:600;font-size:13px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:26px} @media(max-width:760px){.grid{grid-template-columns:1fr}h1{font-size:34px}}
+  .card{background:var(--card);border:1px solid #26306b;border-radius:18px;padding:20px}
+  label{font-size:13px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  input,textarea{width:100%;margin:6px 0 14px;padding:12px;border-radius:12px;border:1px solid #33408a;background:#0e1433;color:var(--ink);font-size:16px}
+  button{cursor:pointer;border:0;border-radius:12px;padding:12px 18px;font-weight:700;font-size:15px}
+  .primary{background:var(--accent);color:#231a00;width:100%} .ghost{background:#232c5e;color:var(--ink)} .small{padding:8px 12px;font-size:13px}
+  .person{display:flex;justify-content:space-between;align-items:center;background:#0e1433;border:1px solid #26306b;padding:12px 14px;border-radius:12px;margin:8px 0}
+  .person small{color:var(--muted);display:block;margin-top:2px}
+  .result{background:#0e2a24;border:1px solid #1f6b57;border-radius:14px;padding:16px;margin-top:14px}
+  .code{font-family:ui-monospace,monospace;background:#0b1026;padding:3px 8px;border-radius:8px;color:var(--accent)}
+  .hint{color:var(--muted);font-size:14px;line-height:1.5} .err{color:var(--danger);min-height:20px}
+  .snow{position:fixed;inset:0;pointer-events:none;opacity:.5}
+</style>
+</head>
+<body>
+<canvas class="snow" id="snow"></canvas>
+<div class="wrap">
+  <span class="badge">❄ Winter Hacks · Built for festive groups</span>
+  <h1>SnowSwap</h1>
+  <p class="sub">Secret Santa without the awkward group-chat maths. Add your people, set a budget, hit shuffle — everyone gets a secret match and a private reveal code. Nobody draws themselves.</p>
+
+  <div class="grid">
+    <section class="card">
+      <h2>1. Your group</h2>
+      <label>Group name</label>
+      <input id="group" placeholder="e.g. Hostel Block C" value="My Winter Group"/>
+      <label>Gift budget (₹)</label>
+      <input id="budget" type="number" min="0" value="500"/>
+      <label>Reveal date</label>
+      <input id="date" type="date"/>
+      <h3>Add a person</h3>
+      <input id="name" placeholder="Name"/>
+      <input id="wish" placeholder="Wishlist hint (optional) — e.g. books, chocolate, desk plant"/>
+      <button class="ghost" id="add">+ Add person</button>
+      <p class="err" id="err"></p>
+      <div id="people"></div>
+    </section>
+
+    <section class="card">
+      <h2>2. Shuffle &amp; reveal</h2>
+      <p class="hint">The shuffle is a <b>derangement</b>: a random matching where no one is assigned to themselves. Each person gets a private code — share only their own code with them, and they can reveal their match below.</p>
+      <button class="primary" id="shuffle">🎁 Shuffle Secret Santa</button>
+      <div id="out"></div>
+      <hr style="border-color:#26306b;margin:22px 0"/>
+      <h3>Reveal my match</h3>
+      <input id="codeIn" placeholder="Enter your private code"/>
+      <button class="ghost" id="reveal">Reveal</button>
+      <div id="revealOut"></div>
+    </section>
+  </div>
+  <p class="hint" style="margin-top:22px">Demo build: data stays in your browser (localStorage). Production plan: host on AWS Amplify, store groups in Amazon DynamoDB via API Gateway + Lambda — see README.</p>
+</div>
+<script>
+let people = JSON.parse(localStorage.getItem('snowswap_people')||'[]');
+let matches = JSON.parse(localStorage.getItem('snowswap_matches')||'null');
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem('snowswap_people',JSON.stringify(people));localStorage.setItem('snowswap_matches',JSON.stringify(matches));}
+function render(){
+  $('people').innerHTML = people.length ? people.map((p,i)=>`<div class="person"><div><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.wish||'No wishlist hint')}</small></div><button class="ghost small" onclick="removePerson(${i})">Remove</button></div>`).join('')
+    : '<p class="hint">No one yet — add at least 3 people.</p>';
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function removePerson(i){people.splice(i,1);matches=null;$('out').innerHTML='';save();render();}
+$('add').onclick=()=>{
+  const name=$('name').value.trim(), wish=$('wish').value.trim();
+  if(!name){$('err').textContent='Add a name first.';return;}
+  if(people.some(p=>p.name.toLowerCase()===name.toLowerCase())){$('err').textContent='That name is already in the group.';return;}
+  $('err').textContent=''; people.push({name,wish}); $('name').value='';$('wish').value=''; matches=null; save(); render();
+};
+// Derangement: shuffle until nobody maps to themselves (fast for group sizes; capped tries with rotation fallback)
+function derange(n){
+  const idx=[...Array(n).keys()];
+  for(let t=0;t<200;t++){
+    const a=[...idx];
+    for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+    if(a.every((v,i)=>v!==i)) return a;
+  }
+  return idx.map((_,i)=>(i+1)%n); // rotation fallback, still nobody self-matches
+}
+function makeCode(){return Math.random().toString(36).slice(2,8).toUpperCase();}
+$('shuffle').onclick=()=>{
+  if(people.length<3){$('err').textContent='Secret Santa needs at least 3 people.';return;}
+  const order=derange(people.length);
+  matches=people.map((p,i)=>({giver:p.name,receiver:people[order[i]].name,wish:people[order[i]].wish,code:makeCode()}));
+  save();
+  $('out').innerHTML=`<div class="result"><b>Done for “${escapeHtml($('group').value||'your group')}”</b>
+    <p class="hint">Budget ₹${escapeHtml($('budget').value||'—')}${$('date').value?` · Reveal ${escapeHtml($('date').value)}`:''}. Send each person only their own code:</p>
+    ${matches.map(m=>`<div class="person"><span>${escapeHtml(m.giver)}</span><span class="code">${m.code}</span></div>`).join('')}</div>`;
+};
+$('reveal').onclick=()=>{
+  const code=$('codeIn').value.trim().toUpperCase();
+  const m=(matches||[]).find(x=>x.code===code);
+  $('revealOut').innerHTML=m?`<div class="result">🎄 You are gifting <b>${escapeHtml(m.receiver)}</b>${m.wish?`<br><span class="hint">Their hint: ${escapeHtml(m.wish)}</span>`:''}</div>`
+    :'<p class="err">Code not found — check it and try again.</p>';
+};
+render();
+// gentle snow
+const c=$('snow'),ctx=c.getContext('2d');let W,H,flakes=[];
+function resize(){W=c.width=innerWidth;H=c.height=innerHeight;flakes=Array.from({length:90},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*2+0.6,s:Math.random()*0.7+0.3}));}
+addEventListener('resize',resize);resize();
+(function tick(){ctx.clearRect(0,0,W,H);ctx.fillStyle='#fff';flakes.forEach(f=>{ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,7);ctx.fill();f.y+=f.s;if(f.y>H){f.y=-4;f.x=Math.random()*W;}});requestAnimationFrame(tick);})();
+</script>
+</body>
+</html>
