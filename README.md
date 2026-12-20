@@ -19,7 +19,7 @@ Every December, friend groups, hostels and office teams want to do Secret Santa 
 - **Stack:** HTML/CSS/JavaScript in one file for the hackathon demo (my core stack is React/Next.js/TypeScript/Node.js — this is intentionally the smallest honest version that works end-to-end tonight).
 
 ## AWS plan (honest status)
-- **Tonight's demo:** static site, ready to host on **AWS Amplify** (or S3 + CloudFront) — that is the AWS usage for this submission.
+- **Tonight's demo:** static site live at https://vikas0k.github.io/snowswap/ ; AWS Amplify deploy requires a full AWS account (Builder ID alone is not enough), so Amplify/DynamoDB is the documented next step, not claimed as deployed.
 - **Next step after the hackathon:** move group/match storage to **Amazon DynamoDB** behind **API Gateway + Lambda**, so codes can be shared as links across devices instead of one browser. I am new to AWS and did the student verification for this event today; I am not claiming the DynamoDB backend is built yet.
 
 ## Run it
@@ -30,7 +30,7 @@ Open `index.html` in any browser. Add 3+ people → Shuffle → reveal with a co
 - 0:20 Create group "Hostel Block C", budget ₹500, add 4 friends with wishlist hints.
 - 0:50 Hit Shuffle. "Behind this is a derangement — nobody can draw themselves, and every receiver is unique."
 - 1:20 Copy one person's code, reveal: "Only I see my match and their hint. The organiser doesn't leak the list."
-- 1:50 "Demo runs locally and hosts on AWS Amplify; next is DynamoDB + Lambda so codes work across phones."
+- 1:50 "Demo is live on GitHub Pages; AWS Amplify + DynamoDB + Lambda is next so codes work across phones."
 - 2:20 "SnowSwap — one winter problem, one working flow. Thank you."
 
 ## Tonight's checklist (deadline midnight IST, Sun 20 Dec 2026)
